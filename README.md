@@ -1,65 +1,90 @@
 # Battery State-of-Charge Estimation
 
-A Python project that explores lithium-ion battery data and estimates state of charge (SOC) using measured operating conditions.
+A reproducible Python portfolio project exploring lithium-ion battery charge/discharge measurements and estimating state of charge (SOC).
 
 ## Project goals
 
-- Inspect and clean battery charge/discharge data.
-- Compare a simple linear-regression baseline with a gradient-boosting model.
-- Evaluate predictions on battery cycles excluded from training.
-- Report model errors and limitations transparently.
+- Inspect and clean time-series battery measurements.
+- Compare a simple linear-regression baseline with a gradient-boosting regressor.
+- Evaluate performance on held-out cycle numbers.
+- Report errors by operating phase and SOC range, including limitations.
 
 ## Dataset
 
-Source: [EV Lithium Ion Battery State of Charge Dataset](https://doi.org/10.17632/7dkmgbspfg.2), Mendeley Data.
+Source: [EV Lithium Ion Battery State of Charge Dataset, Mendeley Data](https://doi.org/10.17632/7dkmgbspfg.2). The dataset record lists a CC BY 4.0 license; see the source for attribution and reuse terms.
 
-The dataset contains battery measurements such as voltage, current, temperature, time, and SOC. Please refer to the dataset record for its license and citation information.
+Place the downloaded Excel workbook in this project folder before running the scripts. The workbook is not included in this repository.
 
 ## Methods
 
-The baseline is a linear regression using measured voltage and cycle type.
-
-The improved model is a `HistGradientBoostingRegressor` using:
+The baseline is a linear regression model using measured voltage and cycle type. The improved model is a `HistGradientBoostingRegressor` using:
 
 - Measured voltage
 - Measured current
 - Ambient temperature
-- Time
-- Time interval (`Delta t`)
-- Charge/discharge type
+- Time and time interval (`Delta t`)
+- Charge/discharge indicator
 
-The data is split by `Cycle_Number` using `GroupShuffleSplit` so rows from the same cycle do not appear in both training and test sets.
-
-Cumulative amp-hour features are excluded to reduce the risk of target leakage.
+Both models use an 80/20 split grouped by `Cycle_Number` with `GroupShuffleSplit` (`random_state=42`). All rows from a cycle stay in either the training set or the test set. Features such as `Ah` and `cummulative Ah` are excluded because they may encode information closely related to the SOC target.
 
 ## Data preparation
 
-- Removed `Current_Mod` from the analysis because 91.5% of its values were missing.
-- Excluded one voltage reading above 5 V as an anomalous observation.
-- Clipped SOC values to the physical range of 0–100 and retained the original values in `soc_original`.
+The analysis script:
 
-The original downloaded dataset is left unchanged.
+- Removes `Current_Mod` from the analysis because 91.5% of its values are missing.
+- Excludes one measured-voltage reading above 5 V as an anomalous observation in this dataset.
+- Clips SOC to the physical range of 0–100 and retains the pre-clipped label in `soc_original`.
+- Writes the processed table to `battery_clean.csv` locally.
+
+The original workbook is not modified. The workbook and generated CSV are excluded from version control because they are large data files; download the source data separately to reproduce the analysis.
 
 ## Results
 
-| Model | MAE (SOC points) | RMSE (SOC points) |
+Errors are reported in SOC percentage points on one held-out cycle split.
+
+| Model | MAE | RMSE |
 |---|---:|---:|
 | Linear regression baseline | 14.293 | 17.249 |
 | HistGradientBoostingRegressor | 2.464 | 4.485 |
 
-For the improved model, charge test data had an MAE of 2.601 points (121,474 rows), while discharge test data had an MAE of 0.684 points (9,404 rows).
+Improved-model results by cycle type:
 
-At charge SOC 80–100, MAE was 7.191 points and mean bias was -6.889 points, indicating underestimation near full charge.
+| Cycle type | Test rows | MAE | RMSE |
+|---|---:|---:|---:|
+| Charge | 121,474 | 2.601 | 4.646 |
+| Discharge | 9,404 | 0.684 | 1.036 |
+
+At charge SOC 80–100, MAE is 7.191 points and mean bias is -6.889 points, indicating underestimation near full charge. The overall score should therefore be interpreted alongside the phase- and range-specific errors.
+
+## Evaluation plots
+
+![Exploratory SOC and voltage curves](exploratory_soc_voltage.png)
+
+![Held-out model evaluation](model_evaluation.png)
+
+## Run the project
+
+Use Python from Anaconda/Spyder. Install the listed packages if they are not already available:
+
+```bash
+pip install -r requirements.txt
+```
+
+Run the scripts in this order from Spyder:
+
+1. `inspect_dataset.py` — inspect workbook sheets, columns, and sample rows.
+2. `explore_data.py` — examine data quality, create `battery_clean.csv`, and save the exploratory plot.
+3. `baseline_model.py` — train and evaluate the linear baseline.
+4. `improved_model.py` — train the gradient-boosting model and save evaluation plots.
 
 ## Limitations
 
-These results are from one grouped train/test split of this dataset. They do not establish performance on other battery cells, chemistries, or measurement systems. Performance is weaker near full charge during charging.
+- Results come from one grouped train/test split of one public dataset. Performance on other cells, chemistries, test equipment, or datasets has not been established.
+- Error is notably higher for charging observations near full SOC.
+- This is an exploratory portfolio benchmark, not a validated battery-management-system estimator.
 
-## Files
+## Citation
 
-- `explore_data.py` — inspect, clean, and visualize the dataset
-- `baseline_model.py` — linear-regression baseline
-- `improved_model.py` — gradient-boosting model and evaluation plots
-- `model_evaluation.png` — prediction and error plots
+Please cite the dataset and follow its reuse terms when publishing or redistributing work based on it:
 
-The dataset file is not included in this repository. Download it from the source above and place it in the project folder before running the scripts.
+> Veeramsetty, V., Keerthi Sri, G. V., & Vinod Kumar, D. M. (2026). *EV Lithium Ion Battery State of Charge Dataset* (Version 2). Mendeley Data. https://doi.org/10.17632/7dkmgbspfg.2

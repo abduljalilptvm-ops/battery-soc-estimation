@@ -1,0 +1,10 @@
+# Large source and generated datasets; fetch the source workbook separately
+*.xlsx
+*.xls
+battery_clean.csv
+
+# Python and Spyder local files
+__pycache__/
+*.py[cod]
+.spyproject/
+.ipynb_checkpoints/
